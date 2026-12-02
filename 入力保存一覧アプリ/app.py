@@ -25,6 +25,10 @@ MAX_COMMENT_LENGTH = 200  # 第75課題: AIが書いたコメント欄に長さ�
 # 金子さんが自分の目で見つけて指摘した。CODING_STANDARDS.mdの約束事(⑥ユーザー入力には
 # 必ず長さ制限を付ける)に沿って追加する。
 
+MEMO_PAGE_SIZE = 20  # 第96課題(アーキテクト編の復習・スケール): 一覧を全件一度に描画すると、
+# メモ件数が増えるほどStreamlitのウィジェット生成コスト(1件につき入力欄+ボタン数個)が
+# 線形に増えて重くなる。最初はこの件数だけ描画し、「もっと見る」で段階的に増やす。
+
 AI_FEATURE_RATE_LIMIT = 10  # 第72課題: 第67課題の脅威モデルで「ボタン連打による
 AI_FEATURE_RATE_WINDOW_MINUTES = 1  # コスト爆発」を⚠️未対策として洗い出していたのを、
 # ここで実際に埋める。/api/memos(第48課題)と同じ、audit.recent_count()を使った
@@ -52,6 +56,9 @@ if "username" not in st.session_state:
 
 if "role" not in st.session_state:
     st.session_state.role = None
+
+if "visible_limit" not in st.session_state:
+    st.session_state.visible_limit = MEMO_PAGE_SIZE
 
 
 @st.cache_data(ttl=60)
@@ -553,10 +560,19 @@ if category_filter != "すべて":
     visible_data = [item for item in visible_data if item["category"] == category_filter]
 visible_data = sorted(visible_data, key=lambda item: item["id"], reverse=(sort_order == "新しい順"))
 
+# 検索・絞り込み・並び替えの条件が変わったら、表示件数を最初の状態に戻す
+# (前の検索で「もっと見る」を押した状態のまま、別の検索結果が大量表示されるのを防ぐ)
+current_filters = (search_query, category_filter, sort_order)
+if st.session_state.get("_visible_data_filters") != current_filters:
+    st.session_state._visible_data_filters = current_filters
+    st.session_state.visible_limit = MEMO_PAGE_SIZE
+
+page_data = visible_data[: st.session_state.visible_limit]
+
 if my_data and not visible_data:
     st.write("検索結果が見つかりませんでした")
 
-for item in visible_data:
+for item in page_data:
     with st.container(border=True):
         if st.session_state.editing_id == item["id"]:
             # ④ 編集中: 入力欄を表示し、保存し直せるようにする
@@ -655,6 +671,15 @@ for item in visible_data:
                                 st.session_state.flash_message = f"AIがカテゴリーを提案しました: {suggestion}(違う場合は✏️編集で直せます)"
                                 st.session_state.flash_is_error = False
                                 st.rerun()
+
+if len(visible_data) > len(page_data):
+    remaining = len(visible_data) - len(page_data)
+    if st.button(
+        f"もっと見る(さらに{min(MEMO_PAGE_SIZE, remaining)}件)",
+        use_container_width=True,
+    ):
+        st.session_state.visible_limit += MEMO_PAGE_SIZE
+        st.rerun()
 
 st.divider()
 
