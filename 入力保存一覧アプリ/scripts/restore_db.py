@@ -1,5 +1,5 @@
 """
-backup_db.py で作ったJSONファイルから memos・users・auth_tokens を復元する。
+backup_db.py で作ったJSONファイルから memos・users・auth_tokens・lessons を復元する。
 
 安全のため、デフォルトでは既存データは消さずに追記する。
 既存データを全部消してから復元したい場合だけ --replace を付ける。
@@ -19,7 +19,8 @@ import psycopg  # noqa: E402
 
 # auth_tokensはusers(id)を参照するFKがあるため、
 # 復元(追記)はusers→auth_tokensの順、削除(--replace)はその逆順で行う。
-TABLES_IN_RESTORE_ORDER = ["memos", "users", "auth_tokens"]
+# lessonsは他のテーブルから参照されないので、順序に制約は無い。
+TABLES_IN_RESTORE_ORDER = ["memos", "users", "auth_tokens", "lessons"]
 
 # usersのidは、auth_tokens.user_idから参照されている。memos/auth_tokensのidを
 # 自動採番し直しても参照するものが無いので問題ないが、usersだけはid自体を
@@ -67,7 +68,7 @@ def main():
 
     print(
         f"memos {counts.get('memos', 0)}件・users {counts.get('users', 0)}件・"
-        f"auth_tokens {counts.get('auth_tokens', 0)}件を復元しました。"
+        f"auth_tokens {counts.get('auth_tokens', 0)}件・lessons {counts.get('lessons', 0)}件を復元しました。"
     )
 
 

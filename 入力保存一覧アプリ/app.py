@@ -701,3 +701,86 @@ if plan == "pro":
     )
 else:
     st.caption("🔒 CSVエクスポートはProプラン限定の機能です")
+
+st.divider()
+
+# 第97課題(一人で最後まで通す・一気通貫): 実在の課題「クロードコード部の各課題を、
+# PR・成果物リンクと一緒に検索・一覧できない」を解決する学習ログ機能。
+# 要件: ①課題番号・タイトル・実施日・PR URL・成果物URL・ひとことメモを登録できる
+#       ②一覧表示 ③課題番号やタイトルで検索できる
+# 要件外(今回のスコープ外): GitHub/Artifactからの自動取り込み、他ユーザーとの共有
+with st.expander("📚 学習ログ(クロードコード部の記録)"):
+    with st.form("add_lesson_form", clear_on_submit=True):
+        col_num, col_date = st.columns(2)
+        lesson_number = col_num.number_input(
+            "課題番号", min_value=1, step=1, value=1, key="lesson_number_input"
+        )
+        completed_date = col_date.text_input(
+            "実施日(任意)", placeholder="例: 2026-12-06", key="lesson_date_input"
+        )
+        lesson_title = st.text_input(
+            "タイトル", placeholder="例: スケールとAIの復習", key="lesson_title_input"
+        )
+        pr_url = st.text_input(
+            "PRのURL(任意)", placeholder="https://github.com/.../pull/...", key="lesson_pr_url_input"
+        )
+        artifact_url = st.text_input(
+            "成果物URL(任意)",
+            placeholder="https://claude.ai/artifact/...",
+            key="lesson_artifact_url_input",
+        )
+        lesson_note = st.text_input(
+            "ひとことメモ(任意)", max_chars=MAX_COMMENT_LENGTH, key="lesson_note_input"
+        )
+        lesson_submitted = st.form_submit_button("記録する", use_container_width=True)
+
+    if lesson_submitted:
+        if not lesson_title.strip():
+            st.warning("タイトルを入力してください")
+        else:
+            db.insert_lesson(
+                st.session_state.username,
+                int(lesson_number),
+                lesson_title.strip(),
+                completed_date.strip(),
+                pr_url.strip(),
+                artifact_url.strip(),
+                lesson_note.strip(),
+            )
+            st.success(f"第{int(lesson_number)}課題を記録しました")
+            st.rerun()
+
+    lessons = db.list_lessons(st.session_state.username)
+    lesson_query = st.text_input(
+        "🔍 課題番号・タイトルで検索", placeholder="例: 97 や スケール", key="lesson_query"
+    )
+    if lesson_query.strip():
+        q = lesson_query.strip().lower()
+        lessons = [
+            item
+            for item in lessons
+            if q in str(item["lesson_number"]) or q in item["title"].lower()
+        ]
+
+    if not lessons:
+        st.caption("まだ記録がありません。上のフォームから登録してみましょう。")
+    for item in lessons:
+        with st.container(border=True):
+            st.write(f"第{item['lesson_number']}課題: {item['title']}")
+            meta = []
+            if item["completed_date"]:
+                meta.append(f"📅 {item['completed_date']}")
+            if item["note"]:
+                meta.append(f"💬 {item['note']}")
+            if meta:
+                st.caption(" ｜ ".join(meta))
+            links = []
+            if item["pr_url"]:
+                links.append(f"[PR]({item['pr_url']})")
+            if item["artifact_url"]:
+                links.append(f"[成果物]({item['artifact_url']})")
+            if links:
+                st.markdown(" ｜ ".join(links))
+            if st.button("🗑️ 削除", key=f"del_lesson_{item['id']}"):
+                db.delete_lesson(item["id"], st.session_state.username)
+                st.rerun()

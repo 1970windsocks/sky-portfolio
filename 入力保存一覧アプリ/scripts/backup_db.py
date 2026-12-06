@@ -43,16 +43,18 @@ def main():
         auth_tokens = _serialize(
             conn.execute("SELECT * FROM auth_tokens ORDER BY id").fetchall()
         )
+        # 第97課題: 学習ログ機能を追加した際、運用の最低限としてバックアップ対象にも加える
+        lessons = _serialize(conn.execute("SELECT * FROM lessons ORDER BY id").fetchall())
 
-    data = {"memos": memos, "users": users, "auth_tokens": auth_tokens}
+    data = {"memos": memos, "users": users, "auth_tokens": auth_tokens, "lessons": lessons}
 
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out_path = Path(f"/tmp/full_backup_{timestamp}.json")
     out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(
-        f"memos {len(memos)}件・users {len(users)}件・auth_tokens {len(auth_tokens)}件を"
-        f" {out_path} に保存しました。"
+        f"memos {len(memos)}件・users {len(users)}件・auth_tokens {len(auth_tokens)}件・"
+        f"lessons {len(lessons)}件を {out_path} に保存しました。"
     )
     print("--- 内容(このJSONをコピーして手元にも保存しておく。password_hash等を含むので取り扱い注意) ---")
     print(json.dumps(data, ensure_ascii=False, indent=2))
