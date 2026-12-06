@@ -27,6 +27,9 @@ def clean_db():
         conn.execute("TRUNCATE daily_action_stats")
         # 第65課題: エージェントが保存するドラフトも同じ理由で必ず消す
         conn.execute("TRUNCATE support_drafts RESTART IDENTITY")
+        # 第97課題: 学習ログも同じ理由で必ず消す(漏れていたため、テスト間でデータが
+        # 残り続けてtest_lesson_log_delete_removes_entryが失敗する原因になっていた)
+        conn.execute("TRUNCATE lessons RESTART IDENTITY")
     yield
 
 
