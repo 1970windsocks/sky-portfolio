@@ -61,3 +61,31 @@ def delete_memo(memo_id, owner):
     # ownerも一致条件に含めることで、他人のメモIDを指定されても削除できないようにする(テナント越境ゼロ)
     with _connect() as conn:
         conn.execute("DELETE FROM memos WHERE id = %s AND owner = %s", (memo_id, owner))
+
+
+# 第97課題: 学習ログ(クロードコード部の各課題をPR・成果物リンクと一緒に記録する機能)
+
+
+def list_lessons(owner):
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT id, lesson_number, title, completed_date, pr_url, artifact_url, note "
+            "FROM lessons WHERE owner = %s ORDER BY lesson_number",
+            (owner,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def insert_lesson(owner, lesson_number, title, completed_date="", pr_url="", artifact_url="", note=""):
+    with _connect() as conn:
+        conn.execute(
+            "INSERT INTO lessons (owner, lesson_number, title, completed_date, pr_url, artifact_url, note) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            (owner, lesson_number, title, completed_date, pr_url, artifact_url, note),
+        )
+
+
+def delete_lesson(lesson_id, owner):
+    # ownerも一致条件に含めることで、他人のログIDを指定されても削除できないようにする(テナント越境ゼロ)
+    with _connect() as conn:
+        conn.execute("DELETE FROM lessons WHERE id = %s AND owner = %s", (lesson_id, owner))

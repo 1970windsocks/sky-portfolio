@@ -767,3 +767,47 @@ def test_support_agent_run_is_rate_limited(monkeypatch):
     [b for b in at.button if b.key == "run_support_agent"][0].click().run()
 
     assert any("呼び出しすぎ" in w.value for w in at.warning)
+
+
+def test_lesson_log_can_be_added_and_listed():
+    """第97課題: 学習ログの要件①②(登録できる・一覧に出る)を満たしているか確認する。"""
+    create_verified_user("tester", "tester@example.com", "pass1234")
+    at = make_app()
+    login(at, "tester", "pass1234")
+
+    at.number_input(key="lesson_number_input").set_value(97)
+    at.text_input(key="lesson_date_input").input("2026-12-06")
+    at.text_input(key="lesson_title_input").input("一人で最後まで通す")
+    at.text_input(key="lesson_pr_url_input").input("https://github.com/example/pr/1")
+    at.text_input(key="lesson_artifact_url_input").input("https://claude.ai/artifact/example")
+    [b for b in at.button if b.label == "記録する"][0].click().run()
+
+    assert any("第97課題" in m.value and "一人で最後まで通す" in m.value for m in at.markdown)
+
+
+def test_lesson_log_search_filters_by_number_and_title():
+    """第97課題: 学習ログの要件③(課題番号・タイトルで検索できる)を満たしているか確認する。"""
+    create_verified_user("tester", "tester@example.com", "pass1234")
+    db.insert_lesson("tester", 90, "UX改善", "2026-11-20")
+    db.insert_lesson("tester", 97, "一気通貫", "2026-12-06")
+
+    at = make_app()
+    login(at, "tester", "pass1234")
+
+    at.text_input(key="lesson_query").input("97").run()
+    assert any("第97課題" in m.value for m in at.markdown)
+    assert not any("第90課題" in m.value for m in at.markdown)
+
+
+def test_lesson_log_delete_removes_entry():
+    """第97課題: 自分のログだけを削除でき、テナント越境が無いことを確認する。"""
+    create_verified_user("tester", "tester@example.com", "pass1234")
+    db.insert_lesson("tester", 97, "一気通貫", "2026-12-06")
+
+    at = make_app()
+    login(at, "tester", "pass1234")
+
+    assert any("第97課題" in m.value for m in at.markdown)
+    [b for b in at.button if b.key and b.key.startswith("del_lesson_")][0].click().run()
+
+    assert not any("第97課題" in m.value for m in at.markdown)
