@@ -811,3 +811,49 @@ def test_lesson_log_delete_removes_entry():
     [b for b in at.button if b.key and b.key.startswith("del_lesson_")][0].click().run()
 
     assert not any("第97課題" in m.value for m in at.markdown)
+
+
+def test_ask_my_memos_only_sends_own_memos(monkeypatch):
+    """第98課題: 「メモに聞く」がAIに渡すのは、ログイン中の本人のメモだけ(テナント越境ゼロ)。"""
+    import memo_rag
+
+    create_verified_user("alice", "alice@example.com", "pass1234")
+    db.insert_memo("alice", "歯医者の予約 11月14日", "予定", "2026-11-01")
+    db.insert_memo("bob", "ボブの秘密の暗証番号 1234", "秘密", "2026-11-01")
+
+    seen = {}
+
+    def fake_ask(api_key, memos, question):
+        seen["texts"] = [m["text"] for m in memos]
+        return {"found": False, "answer": memo_rag.NOT_FOUND_MESSAGE, "citations": [],
+                "dropped_ids": [], "candidate_count": len(memos)}
+
+    monkeypatch.setattr(memo_rag, "ask_my_memos", fake_ask)
+
+    at = make_app()
+    login(at, "alice", "pass1234")
+    at.text_input(key="memo_question").input("暗証番号は?")
+    [b for b in at.button if b.key == "ask_my_memos"][0].click().run()
+
+    assert seen["texts"] == ["歯医者の予約 11月14日"]
+
+
+def test_ask_my_memos_is_rate_limited(monkeypatch):
+    import memo_rag
+
+    create_verified_user("alice", "alice@example.com", "pass1234")
+    db.insert_memo("alice", "歯医者の予約 11月14日", "予定", "2026-11-01")
+    for _ in range(10):
+        audit.log_action("alice", "ai_memo_question")
+
+    def fail_if_called(api_key, memos, question):
+        raise AssertionError("レート制限に達しているのにAPIを呼んではいけない")
+
+    monkeypatch.setattr(memo_rag, "ask_my_memos", fail_if_called)
+
+    at = make_app()
+    login(at, "alice", "pass1234")
+    at.text_input(key="memo_question").input("歯医者いつ?")
+    [b for b in at.button if b.key == "ask_my_memos"][0].click().run()
+
+    assert any("呼び出しすぎ" in w.value for w in at.warning)
