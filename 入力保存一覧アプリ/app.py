@@ -11,6 +11,7 @@ import audit
 import billing
 import db
 import legal
+import memo_rag
 import migrate
 import ops
 import rag
@@ -528,6 +529,52 @@ if at_limit:
     )
 
 st.divider()
+
+# 第98課題(AIプロダクト実戦): 「自分のメモに聞く」。既存のRAG・エージェントは管理画面の中に
+# しか無く一般ユーザーは使えなかったため、利用者の一番の困りごと「どのメモに書いたっけ?」に
+# 効くAI機能を、一般ユーザーの画面に置く。安全ガードの中身はmemo_rag.pyを参照。
+if my_data:
+    with st.expander("💬 メモに聞く(AI) — 書いたことを、言葉で聞いて探せます"):
+        memo_question = st.text_input(
+            "質問",
+            placeholder="例: 歯医者の予約いつだっけ? / 買わなきゃいけない日用品は?",
+            key="memo_question",
+            max_chars=MAX_AI_QUESTION_LENGTH,
+        )
+        if st.button("聞く", key="ask_my_memos"):
+            if not memo_question.strip():
+                st.warning("質問を入力してください")
+            elif _ai_rate_limit_ok("ai_memo_question"):
+                try:
+                    with st.spinner("あなたのメモを探しています..."):
+                        # 安全ガード①: 渡すのは必ずログイン中の本人のメモだけ(テナント越境ゼロ)
+                        memo_answer = memo_rag.ask_my_memos(
+                            os.environ.get("ANTHROPIC_API_KEY", ""),
+                            my_data,
+                            memo_question.strip(),
+                        )
+                except memo_rag.MemoRagError as e:
+                    st.warning(f"回答を作れませんでした。時間をおいてもう一度お試しください({e})")
+                else:
+                    if memo_answer["found"]:
+                        st.success(memo_answer["answer"])
+                        st.caption("🔍 根拠にしたメモ(AIの答えが正しいか、ここで確かめられます)")
+                        for memo in memo_answer["citations"]:
+                            label = " ・".join(p for p in (memo["date"], memo["category"]) if p)
+                            with st.container(border=True):
+                                # st.text: メモ本文をMarkdownとして解釈させない(リンク等に化けさせない)
+                                st.text(memo["text"])
+                                if label:
+                                    st.caption(label)
+                    else:
+                        st.info(memo_answer["answer"])
+                    if memo_answer["dropped_ids"]:
+                        # AIが存在しない根拠を挙げた=でっち上げの兆候。画面には出さず記録だけ残す
+                        audit.log_action(
+                            st.session_state.username,
+                            "ai_memo_citation_dropped",
+                            detail=str(memo_answer["dropped_ids"])[:200],
+                        )
 
 # ③ 一覧
 st.subheader("保存した一覧")
