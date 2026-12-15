@@ -1,3 +1,4 @@
+import datetime
 import os
 import sys
 from pathlib import Path
@@ -14,6 +15,7 @@ import audit  # noqa: E402
 import auth  # noqa: E402
 import billing  # noqa: E402
 import db  # noqa: E402
+import jst  # noqa: E402
 
 
 def set_plan(username, plan):
@@ -399,6 +401,19 @@ def test_save_with_category_shows_metadata():
     # 地の文と同じ濃さのst.writeに変えたため、ここもat.markdownで検証する。
     assert any("🏷️ 仕事" in m.value for m in at.markdown)
     assert any("📅 " in m.value for m in at.markdown)
+
+
+def test_saved_memo_date_uses_japan_time(monkeypatch):
+    """第99課題: 保存時の日付はサーバーの時計(UTC)ではなく、日本時間の今日になる。"""
+    monkeypatch.setattr(jst, "today_jst", lambda: datetime.date(2026, 12, 10))
+    create_verified_user("tester", "tester@example.com", "pass1234")
+    at = make_app()
+    login(at, "tester", "pass1234")
+
+    at.text_input[0].input("朝のメモ")
+    [b for b in at.button if b.label == "保存"][0].click().run()
+
+    assert [m["date"] for m in db.list_memos("tester")] == ["2026-12-10"]
 
 
 def test_search_filters_list():

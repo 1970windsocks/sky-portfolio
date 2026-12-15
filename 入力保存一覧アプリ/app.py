@@ -1,5 +1,4 @@
 import csv
-import datetime
 import io
 import os
 
@@ -10,6 +9,7 @@ import auth
 import audit
 import billing
 import db
+import jst
 import legal
 import memo_rag
 import migrate
@@ -511,7 +511,7 @@ if submitted:
     else:
         # ② 保存
         db.insert_memo(
-            st.session_state.username, text, category.strip(), datetime.date.today().isoformat()
+            st.session_state.username, text, category.strip(), jst.today_jst().isoformat()
         )
         _cached_list_memos.clear()
         st.success(f"保存しました: {text}")
